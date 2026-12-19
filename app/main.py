@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import FastAPI, Request
 
-from app.api.routes import health
+from app.api.routes import actions, dashboard, vehicles
 from app.config import settings
 from app.errors import register_exception_handlers
 from app.logging_config import configure_logging, request_id_ctx
@@ -44,7 +44,9 @@ def create_app() -> FastAPI:
         finally:
             request_id_ctx.reset(token)
 
-    app.include_router(health.router)
+    app.include_router(vehicles.router)
+    app.include_router(actions.router)
+    app.include_router(dashboard.router)
     return app
 
 

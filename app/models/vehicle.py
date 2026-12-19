@@ -23,7 +23,7 @@ class Vehicle(Base):
     dealership: Mapped["Dealership"] = relationship(back_populates="vehicles")
     actions: Mapped[list["VehicleAction"]] = relationship(
         back_populates="vehicle",
-        order_by="VehicleAction.created_at.desc()",
+        order_by="[VehicleAction.created_at.desc(), VehicleAction.id.desc()]",
     )
 
     __table_args__ = (
