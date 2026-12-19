@@ -2,7 +2,7 @@
 from sqlalchemy import Date, Integer, Select, and_, cast, func, not_, or_, select, type_coerce
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
-from app.models import Dealership, Manager, Vehicle, VehicleAction
+from app.models import Dealership, Manager, Vehicle, VehicleAction, VehicleChange
 from app.schemas.common import SortOrder
 from app.schemas.vehicle import SortField, VehicleListParams
 from app.services.aging import AGE_BUCKETS, VehicleStatus
@@ -155,6 +155,16 @@ def get_vehicle(session: Session, vehicle_id: int, *, for_update: bool = False):
 def get_vehicle_by_vin(session: Session, vin: str, *, for_update: bool = False):
     """VINs are stored upper-case; the caller normalises the input. Uses the unique index on vin."""
     return _get_one(session, Vehicle.vin == vin, for_update=for_update)
+
+
+def list_changes(session: Session, vehicle_id: int) -> list[VehicleChange]:
+    stmt = (
+        select(VehicleChange)
+        .where(VehicleChange.vehicle_id == vehicle_id)
+        .options(joinedload(VehicleChange.manager))
+        .order_by(VehicleChange.created_at.desc(), VehicleChange.id.desc())
+    )
+    return list(session.scalars(stmt))
 
 
 # ---------- dashboard ----------

@@ -29,9 +29,15 @@ def db_session():
 @pytest.fixture
 def client(db_session):
     app.dependency_overrides[get_session] = lambda: db_session
+    # The request log opens its own sessions: keep those inside the rolled-back transaction too
+    original_factory = app.state.log_session_factory
+    app.state.log_session_factory = lambda: Session(
+        bind=db_session.get_bind(), join_transaction_mode="create_savepoint"
+    )
     try:
         yield TestClient(app)
     finally:
+        app.state.log_session_factory = original_factory
         app.dependency_overrides.pop(get_session, None)
 
 

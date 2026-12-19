@@ -2,7 +2,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Manager, Vehicle, VehicleAction
+from app.models import Vehicle, VehicleAction
 from app.schemas.action import ActionListParams
 from app.schemas.common import SortOrder
 
@@ -11,10 +11,6 @@ _LOAD_RELATED = (
     joinedload(VehicleAction.manager),
     joinedload(VehicleAction.removed_by),
 )
-
-
-def get_manager(session: Session, manager_id: int) -> Manager | None:
-    return session.get(Manager, manager_id)
 
 
 def get_action(session: Session, action_id: int, *, for_update: bool = False) -> VehicleAction | None:

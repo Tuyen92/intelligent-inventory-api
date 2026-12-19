@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models import ActionType
 from app.schemas.action import ActionRead
-from app.schemas.common import SortOrder
+from app.schemas.common import MAX_DB_INT, DbId, PageNumber, SafeStr, SortOrder, TrimmedStr
+from app.schemas.dealership import DealershipRead
 from app.services.aging import VehicleStatus
 
 
@@ -25,12 +26,12 @@ class VehicleListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # search
-    q: str | None = Field(None, min_length=1, max_length=100, description="Search VIN, make or model")
+    q: TrimmedStr | None = Field(None, min_length=1, max_length=100, description="Search VIN, make or model")
 
     # filter
-    dealership_id: int | None = None
-    make: list[str] = Field(default_factory=list, description="Repeatable: ?make=Toyota&make=Honda")
-    model: list[str] = Field(default_factory=list, description="Repeatable")
+    dealership_id: DbId | None = None
+    make: list[SafeStr] = Field(default_factory=list, description="Repeatable: ?make=Toyota&make=Honda")
+    model: list[SafeStr] = Field(default_factory=list, description="Repeatable")
     status: VehicleStatus | None = Field(None, description="in_stock or sold; default all")
     aging: bool | None = Field(None, description="true = only aging cars, false = only non-aging")
     action_type: list[ActionType] = Field(
@@ -43,15 +44,15 @@ class VehicleListParams(BaseModel):
     year_max: int | None = Field(None, ge=1900, le=2100)
     price_min: Decimal | None = Field(None, ge=0)
     price_max: Decimal | None = Field(None, ge=0)
-    days_min: int | None = Field(None, ge=0, description="Minimum days in stock")
-    days_max: int | None = Field(None, ge=0, description="Maximum days in stock")
+    days_min: int | None = Field(None, ge=0, le=MAX_DB_INT, description="Minimum days in stock")
+    days_max: int | None = Field(None, ge=0, le=MAX_DB_INT, description="Maximum days in stock")
 
     # order
     sort_by: SortField = SortField.STOCKED_ON
     order: SortOrder = SortOrder.ASC
 
     # pagination
-    page: int = Field(1, ge=1)
+    page: PageNumber = 1
     page_size: int = Field(20, ge=1, le=100)
 
     @model_validator(mode="after")
@@ -61,14 +62,6 @@ class VehicleListParams(BaseModel):
             if lo is not None and hi is not None and lo > hi:
                 raise ValueError(f"{low} must be less than or equal to {high}")
         return self
-
-
-class DealershipRef(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    timezone: str
 
 
 class VehicleSummary(BaseModel):
@@ -91,7 +84,7 @@ class VehicleSummary(BaseModel):
 
 
 class VehicleDetail(VehicleSummary):
-    dealership: DealershipRef
+    dealership: DealershipRead
     actions: list[ActionRead] = Field(
         description="Active actions, newest first. Full history incl. removed: GET /vehicles/{id}/actions"
     )
@@ -102,8 +95,8 @@ class VehicleUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    make: str | None = Field(None, min_length=1, max_length=100)
-    model: str | None = Field(None, min_length=1, max_length=100)
+    make: TrimmedStr | None = Field(None, min_length=1, max_length=100)
+    model: TrimmedStr | None = Field(None, min_length=1, max_length=100)
     year: int | None = Field(None, ge=1900, le=2100)
     price: Decimal | None = Field(None, ge=0, max_digits=12, decimal_places=2)
     stocked_on: date | None = None
@@ -117,6 +110,23 @@ class VehicleUpdate(BaseModel):
         if not self.model_fields_set:
             raise ValueError("at least one field must be provided")
         return self
+
+
+class FieldChange(BaseModel):
+    field: str
+    old: str | int | None
+    new: str | int | None
+
+
+class VehicleChangeRead(BaseModel):
+    """One edit of a car."""
+
+    id: int
+    vehicle_id: int
+    manager_id: int | None = Field(description="Who made the edit; null if the client did not say")
+    manager_name: str | None
+    created_at: datetime
+    changes: list[FieldChange]
 
 
 class AgeBucket(BaseModel):

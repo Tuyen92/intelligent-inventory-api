@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models import ActionType, VehicleAction
-from app.schemas.common import SortOrder
+from app.schemas.common import DbId, PageNumber, SafeStr, SortOrder, UtcDatetime
 
 
 class VehicleRef(BaseModel):
@@ -53,8 +53,8 @@ class ActionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action_type: ActionType
-    manager_id: int = Field(ge=1, description="The manager recording the action")
-    note: str | None = Field(None, max_length=2000)
+    manager_id: DbId = Field(description="The manager recording the action")
+    note: SafeStr | None = Field(None, max_length=2000)
 
 
 class ActionListParams(BaseModel):
@@ -62,18 +62,18 @@ class ActionListParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    dealership_id: int | None = None
-    vehicle_id: int | None = None
-    manager_id: int | None = Field(None, description="Who recorded the action")
+    dealership_id: DbId | None = None
+    vehicle_id: DbId | None = None
+    manager_id: DbId | None = Field(None, description="Who recorded the action")
     action_type: list[ActionType] = Field(
         default_factory=list, description="Repeatable: ?action_type=AUCTION_PLANNED&action_type=UNDER_REVIEW"
     )
     include_removed: bool = False
-    created_from: datetime | None = None
-    created_to: datetime | None = None
+    created_from: UtcDatetime | None = Field(None, description="UTC if no timezone is given")
+    created_to: UtcDatetime | None = Field(None, description="UTC if no timezone is given")
 
     order: SortOrder = Field(SortOrder.DESC, description="By time recorded; newest first by default")
-    page: int = Field(1, ge=1)
+    page: PageNumber = 1
     page_size: int = Field(20, ge=1, le=100)
 
     @model_validator(mode="after")

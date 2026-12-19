@@ -26,6 +26,21 @@ class BusinessRuleError(AppError):
     title = "Business rule violated"
 
 
+def internal_error_response(request: Request) -> JSONResponse:
+    """Answer for an unexpected error. The details go to the log, never to the client."""
+    return JSONResponse(
+        status_code=500,
+        media_type="application/problem+json",
+        content={
+            "type": "about:blank",
+            "title": "Internal server error",
+            "status": 500,
+            "detail": "Unexpected error. Use the X-Request-ID header to find it in the log.",
+            "instance": request.url.path,
+        },
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

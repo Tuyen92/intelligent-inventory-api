@@ -6,21 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.errors import BusinessRuleError, ConflictError, NotFoundError
-from app.models import Manager, Vehicle, VehicleAction
+from app.models import Vehicle, VehicleAction
 from app.repositories import action_repo, vehicle_repo
 from app.schemas.action import ActionCreate, ActionListParams, ActionRead
 from app.schemas.common import Page
+from app.services import dealership_service
 from app.services.aging import is_aging
 
 logger = logging.getLogger("app.actions")
-
-
-def _manager_of_dealership(session: Session, manager_id: int, dealership_id: int) -> Manager:
-    manager = action_repo.get_manager(session, manager_id)
-    if manager is None or manager.dealership_id != dealership_id:
-        # Same message for "does not exist" and "other dealership": do not reveal other dealers' staff
-        raise BusinessRuleError(f"Manager {manager_id} is not a manager of this vehicle's dealership")
-    return manager
 
 
 def record_action(session: Session, vehicle_id: int, data: ActionCreate) -> ActionRead:
@@ -30,7 +23,7 @@ def record_action(session: Session, vehicle_id: int, data: ActionCreate) -> Acti
         raise NotFoundError(f"Vehicle {vehicle_id} not found")
     vehicle, _, days, _, _ = row
 
-    _manager_of_dealership(session, data.manager_id, vehicle.dealership_id)
+    dealership_service.require_manager(session, data.manager_id, vehicle.dealership_id)
 
     threshold = settings.aging_threshold_days
     if not is_aging(days, vehicle.sold_on, threshold):
@@ -67,7 +60,7 @@ def remove_action(session: Session, vehicle_id: int, action_id: int, manager_id:
     if action.is_removed:
         raise ConflictError(f"Action {action_id} was already removed at {action.removed_at.isoformat()}")
 
-    _manager_of_dealership(session, manager_id, action.vehicle.dealership_id)
+    dealership_service.require_manager(session, manager_id, action.vehicle.dealership_id)
 
     # Soft delete: keep the row so the history shows what was planned and who withdrew it
     action.removed_at = func.now()

@@ -1,4 +1,4 @@
-"""Seed demo data. WARNING: deletes all existing rows.
+"""Seed demo data. WARNING: deletes all existing rows (only the API request log is kept).
 
 Run from the project root:  python -m scripts.seed
 """
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete
 
 from app.db import SessionLocal
-from app.models import ActionType, Dealership, Manager, Vehicle, VehicleAction
+from app.models import ActionType, Dealership, Manager, Vehicle, VehicleAction, VehicleChange
 
 SEED = 42
 VIN_CHARS = "".join(c for c in string.ascii_uppercase + string.digits if c not in "IOQ")
@@ -64,7 +64,7 @@ def seed() -> None:
 
     with SessionLocal() as session:
         # Delete in foreign key order
-        for table in (VehicleAction, Vehicle, Manager, Dealership):
+        for table in (VehicleChange, VehicleAction, Vehicle, Manager, Dealership):
             session.execute(delete(table))
 
         for spec in DEALERSHIPS:

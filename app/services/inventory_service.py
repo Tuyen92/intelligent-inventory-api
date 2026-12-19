@@ -1,26 +1,33 @@
 """Use cases for inventory visualization and aging stock identification."""
+import logging
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.errors import BusinessRuleError, NotFoundError
-from app.models import Dealership, Vehicle, VehicleAction
+from app.models import Dealership, Vehicle, VehicleAction, VehicleChange
 from app.repositories import vehicle_repo
 from app.schemas.action import ActionRead
 from app.schemas.common import Page
+from app.schemas.dealership import DealershipRead
 from app.schemas.vehicle import (
     ActionTypeCount,
     AgeBucket,
     DashboardSummary,
-    DealershipRef,
+    FieldChange,
     MakeCount,
+    VehicleChangeRead,
     VehicleDetail,
     VehicleListParams,
     VehicleSummary,
     VehicleUpdate,
 )
+from app.services import dealership_service
 from app.services.aging import AGE_BUCKETS, is_aging, local_today, status_of
+
+logger = logging.getLogger("app.vehicles")
 
 
 def _summary_fields(
@@ -54,7 +61,7 @@ def _to_detail(row) -> VehicleDetail:
     vehicle, dealership, days, current, _ = row
     return VehicleDetail(
         **_summary_fields(vehicle, dealership, days, current),
-        dealership=DealershipRef.model_validate(dealership),
+        dealership=DealershipRead.model_validate(dealership),
         actions=[ActionRead.from_model(a) for a in vehicle.actions if not a.is_removed],
     )
 
@@ -78,9 +85,23 @@ def get_vehicle_by_vin(session: Session, vin: str) -> VehicleDetail:
     return _to_detail(row)
 
 
-def _apply_update(session: Session, row, data: VehicleUpdate) -> VehicleDetail:
-    """Validate and save an edit. `row` must have been loaded with for_update=True."""
+def _history_value(value):
+    """How a field value is written in the change history (JSON)."""
+    if isinstance(value, Decimal):
+        return f"{value:.2f}"
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def _apply_update(
+    session: Session, row, data: VehicleUpdate, manager_id: int | None
+) -> VehicleDetail:
+    """Validate and save an edit together with its history entry.
+    `row` must have been loaded with for_update=True."""
     vehicle, dealership = row[0], row[1]
+    if manager_id is not None:
+        dealership_service.require_manager(session, manager_id, dealership.id)
 
     changes = data.model_dump(exclude_unset=True)
     stocked_on = changes.get("stocked_on", vehicle.stocked_on)
@@ -95,27 +116,60 @@ def _apply_update(session: Session, row, data: VehicleUpdate) -> VehicleDetail:
         if sold_on > today:
             raise BusinessRuleError("sold_on cannot be in the future")
 
+    diff = {
+        field: {"old": _history_value(getattr(vehicle, field)), "new": _history_value(value)}
+        for field, value in changes.items()
+        if getattr(vehicle, field) != value
+    }
     for field, value in changes.items():
         setattr(vehicle, field, value)
-    session.commit()
+    if diff:
+        session.add(VehicleChange(vehicle_id=vehicle.id, manager_id=manager_id, changes=diff))
+    session.commit()  # one transaction: an edit can never be saved without its history
+
+    if diff:
+        logger.info(
+            "vehicle_updated",
+            extra={"vehicle_id": vehicle.id, "manager_id": manager_id, "changes": diff},
+        )
 
     return get_vehicle(session, vehicle.id)
 
 
-def update_vehicle(session: Session, vehicle_id: int, data: VehicleUpdate) -> VehicleDetail:
+def update_vehicle(
+    session: Session, vehicle_id: int, data: VehicleUpdate, manager_id: int | None = None
+) -> VehicleDetail:
     # Lock the row so two managers editing at once cannot interleave their checks
     row = vehicle_repo.get_vehicle(session, vehicle_id, for_update=True)
     if row is None:
         raise NotFoundError(f"Vehicle {vehicle_id} not found")
-    return _apply_update(session, row, data)
+    return _apply_update(session, row, data, manager_id)
 
 
-def update_vehicle_by_vin(session: Session, vin: str, data: VehicleUpdate) -> VehicleDetail:
+def update_vehicle_by_vin(
+    session: Session, vin: str, data: VehicleUpdate, manager_id: int | None = None
+) -> VehicleDetail:
     vin = _normalise_vin(vin)
     row = vehicle_repo.get_vehicle_by_vin(session, vin, for_update=True)
     if row is None:
         raise NotFoundError(f"Vehicle with VIN {vin} not found")
-    return _apply_update(session, row, data)
+    return _apply_update(session, row, data, manager_id)
+
+
+def vehicle_changes(session: Session, vehicle_id: int) -> list[VehicleChangeRead]:
+    if session.get(Vehicle, vehicle_id) is None:
+        raise NotFoundError(f"Vehicle {vehicle_id} not found")
+    return [
+        VehicleChangeRead(
+            id=c.id,
+            vehicle_id=c.vehicle_id,
+            manager_id=c.manager_id,
+            manager_name=c.manager.name if c.manager else None,
+            created_at=c.created_at,
+            changes=[FieldChange(field=f, **v) for f, v in c.changes.items()],
+        )
+        for c in vehicle_repo.list_changes(session, vehicle_id)
+    ]
 
 
 def dashboard_summary(session: Session, dealership_id: int | None) -> DashboardSummary:
