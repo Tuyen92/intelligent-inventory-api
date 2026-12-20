@@ -1,9 +1,9 @@
 # Intelligent Inventory API
 
-Backend for the **Intelligent Inventory Dashboard** (Keyloop Technical Assessment, Scenario B).
+Backend for the **Intelligent Inventory Dashboard**.
 Dealership managers can browse their stock, see which cars have been unsold for more than 90 days, and record what they plan to do about each one.
 
-Built with Python, FastAPI, SQLAlchemy and PostgreSQL. This is the backend option of the assessment: the client layer is represented by the interactive OpenAPI page and the cURL examples below.
+Built with Python, FastAPI, SQLAlchemy and PostgreSQL.
 
 | Requirement | Where to find it |
 |---|---|
@@ -13,33 +13,41 @@ Built with Python, FastAPI, SQLAlchemy and PostgreSQL. This is the backend optio
 
 ## Quick start
 
-You need **Python 3.12+**, **Docker** with Compose, and free ports **5432** and **8000**.
+Requirements: **Python 3.12+**, **PostgreSQL 16** (Docker recommended).
 
 **1. Get the code and install the dependencies**
 
+Clone the project
 ```bash
 git clone https://github.com/Tuyen92/intelligent-inventory-api.git
+```
+
+Create a new virtual environment 
+```bash
 cd intelligent-inventory-api
 python -m venv .venv
 ```
 
+Activate the virtual environment
 | Windows (PowerShell) | macOS / Linux |
 |---|---|
 | `.venv\Scripts\Activate.ps1` | `source .venv/bin/activate` |
 
+Install all the libraries for the project
 ```bash
 pip install -r requirements.txt
 ```
 
 **2. Start PostgreSQL, create the tables, load the demo data**
 
+With Docker
 ```bash
 docker compose up -d
 alembic upgrade head
 python -m scripts.seed
 ```
 
-The first start of PostgreSQL takes a few seconds. If `alembic` cannot connect, wait a moment and run it again.
+The first start of PostgreSQL takes a few seconds.
 
 The seed creates 2 dealerships, 3 managers and 60 cars. It **deletes existing dealerships, managers, cars and actions first**. Car ages are relative to the day you run it, and each dealership always gets cars at exactly 89, 90, 91 and 92 days, so the 90-day rule is easy to check.
 
@@ -49,13 +57,13 @@ The seed creates 2 dealerships, 3 managers and 60 cars. It **deletes existing de
 uvicorn app.main:app
 ```
 
-Open **http://localhost:8000/docs** to try every endpoint in the browser. Press `Ctrl+C` to stop.
+Open **http://localhost:8000/docs** to try every endpoint in the browser.
 
 The repository includes a `.env` file that matches `docker-compose.yml`, so there is nothing to configure for a local run.
 
 ## Configuration
 
-Settings are read from environment variables or from `.env`.
+Settings are read from `.env`.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -184,11 +192,11 @@ tests/unit, tests/integration
 
 ## AI Collaboration Narrative
 
-I used Claude Code, an AI coding agent, to build this API. I set the requirements and made the decisions; the AI wrote most of the code and tests.
+I used Claude Code to build this API. I summary and input the requirements to Claude to help me writing code quickly, then I review it and made the decisions. I also ask Claude to help me to generated all necessary testcases for testing the endpoints.
 
 ### How I guided the AI
 
-- **I gave it the problem, then one function at a time.** The AI had the assessment brief and my own breakdown of Scenario B into functions and sub-functions. We built the inventory list first, then aging identification, then actions. Dealership endpoints, edit history and the request log came later.
+- **I gave it the problem, then one function at a time.** The AI had the assessment brief and my own breakdown of scenario into functions and sub-functions. We built the inventory list first, then aging identification, then actions. Dealership endpoints, edit history and the request log came later.
 - **It had a structure to follow.** The project skeleton, configuration, first database schema and seed script were already in place, so new code had to fit existing layers and naming.
 - **I asked "why" before accepting a design.** Some examples:
   - *One endpoint for both ID and VIN?* I asked whether merging them was best practice. We kept two, because each URL then has one clear meaning and one validation rule.
@@ -197,7 +205,7 @@ I used Claude Code, an AI coding agent, to build this API. I set the requirement
 
 ### How I checked its work
 
-- **Automated tests** were written together with each feature. One of them caught a real bug: a newly recorded action was missing from the car's detail, because the ORM returned data it had already loaded.
+- **Automated tests** were written together with each feature.
 - **A separate round of test cases.** I asked for a full list of manual test cases for every endpoint. Running them showed four bugs that the automated tests had missed:
 
   | Bug | Before | After |
