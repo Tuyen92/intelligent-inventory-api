@@ -3,7 +3,7 @@
 Backend for the **Intelligent Inventory Dashboard**.
 Dealership managers can browse their stock, see which cars have been unsold for more than 90 days, and record what they plan to do about each one.
 
-Built with Python, FastAPI, SQLAlchemy and PostgreSQL.
+Built with Python, FastAPI, SQLAlchemy and PostgreSQL. This is the backend option of the assessment: the client layer is represented by the interactive OpenAPI page and the cURL examples below.
 
 | Requirement | Where to find it |
 |---|---|
@@ -19,25 +19,23 @@ Requirements: **Python 3.12+**, **PostgreSQL 16** (Docker recommended).
 
 Clone the project:
 
+Clone the project
 ```bash
 git clone https://github.com/Tuyen92/intelligent-inventory-api.git
-```
-
-Create a new virtual environment:
-
-```bash
 cd intelligent-inventory-api
 python -m venv .venv
 ```
 
 Activate the virtual environment:
 
+Activate the virtual environment
 | Windows (PowerShell) | macOS / Linux |
 |---|---|
 | `.venv\Scripts\Activate.ps1` | `source .venv/bin/activate` |
 
 Install all the libraries for the project:
 
+Install all the libraries for the project
 ```bash
 pip install -r requirements.txt
 ```
@@ -46,6 +44,7 @@ pip install -r requirements.txt
 
 With Docker:
 
+With Docker
 ```bash
 docker compose up -d
 alembic upgrade head
@@ -197,11 +196,11 @@ tests/unit, tests/integration
 
 ## AI Collaboration Narrative
 
-I used Claude Code to build this API. I summarized the requirements and gave them to Claude to help me write code quickly, then I reviewed the code and made the decisions. I also asked Claude to help me generate all the necessary test cases for the endpoints.
+I used Claude Code, an AI coding agent, to build this API. I set the requirements and made the decisions; the AI wrote most of the code and tests.
 
 ### How I guided the AI
 
-- **I gave it the problem, then one function at a time.** The AI had the requirements brief and my own breakdown of the scenario into functions and sub-functions. We built the inventory list first, then aging identification, then actions. Dealership endpoints, edit history and the request log came later.
+- **I gave it the problem, then one function at a time.** The AI had the assessment brief and my own breakdown of Scenario B into functions and sub-functions. We built the inventory list first, then aging identification, then actions. Dealership endpoints, edit history and the request log came later.
 - **It had a structure to follow.** The project skeleton, configuration, first database schema and seed script were already in place, so new code had to fit existing layers and naming.
 - **I asked "why" before accepting a design.** Some examples:
   - *One endpoint for both ID and VIN?* I asked whether merging them was best practice. We kept two, because each URL then has one clear meaning and one validation rule.
